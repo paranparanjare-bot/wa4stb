@@ -54,7 +54,16 @@ function getTotalProduct(chatId) {
   const pricePer = kb.getConfig('price_per_item', null);
   let total = 0;
   if (pricePer !== null) {
-    const num = parseInt(txn.data.quantity) || 0;
+    let num = parseInt(txn.data.quantity) || 0;
+    if (!num) {
+      // Alur lama: jumlah per varian (qtyPedas, qtySedang) — jumlahkan semuanya.
+      for (const [k, v] of Object.entries(txn.data)) {
+        if (/qty|jumlah|sachet|quantity/i.test(k)) {
+          const n = parseInt(v);
+          if (!isNaN(n)) num += n;
+        }
+      }
+    }
     total = num * pricePer;
   } else {
     for (const [k, v] of Object.entries(txn.data)) {

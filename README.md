@@ -42,5 +42,17 @@ Engine ini menggunakan **Knowledge Base (KB)** di folder `/data/knowledge/` seba
 
 ---
 
+---
+
+## 🧩 Ini Kerangka Saja — Isi Data Usaha Anda Sendiri
+
+Repo ini berisi **kerangka dasar yang kosong**, bukan bot milik satu usaha tertentu. Bot baru menjadi pintar setelah Anda mengisi data usaha Anda sendiri:
+
+1. **Isi Knowledge Base (KB)** di folder `/data/knowledge/` lewat Admin Panel (menu edit KB) atau dengan mengedit file `.txt` di folder itu. File-file di repo ini hanya **contoh dan panduan pengisian**: `00-identitas.txt` (nama usaha, sapaan, info pembayaran), `10-alur-order.txt` (langkah pemesanan), `20-faq.txt` (tanya-jawab), `30-contoh-produk.txt` (info produk + panduan). Ganti semua `[TANDA KURUNG]` dengan data usaha Anda: nama perusahaan, bidang usaha, harga, varian, cara pakai, pembayaran, ekspedisi, dan alamat.
+2. **Nomor admin WhatsApp** diisi di kartu "Nomor Admin (WhatsApp)" di Admin Panel — nomor inilah yang disebut bot saat mengarahkan pelanggan ke admin. Berlaku langsung tanpa restart.
+3. **Lisensi**: bot memakai server lisensi bawaan (alamatnya tertanam di `src/access-gate.js`). Ambil lisensi lewat tombol "Ambil Lisensi" di Admin Panel.
+
+⚠️ **Jangan pernah memasukkan data asli ke repo ini**: nomor rekening, nomor HP/WA, alamat, token, API key, atau data pelanggan. Data sensitif hanya diisi lewat Admin Panel / file `.env` di server Anda sendiri (keduanya sudah ada di `.gitignore`).
+
 *Dibuat untuk fleksibilitas total. Ganti KB-nya, ganti bisnisnya!*
 

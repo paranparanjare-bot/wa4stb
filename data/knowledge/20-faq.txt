@@ -1,0 +1,80 @@
+# CONTOH — Template FAQ. GANTI semua jawaban dengan data usaha Anda. Semua [TANDA KURUNG] wajib diisi/disesuaikan sebelum dipakai.
+# Jangan menulis nomor rekening, nomor HP, atau alamat asli di file ini bila repo Anda publik — isi data sensitif lewat Admin Panel.
+
+Q: apa itu [nama produk anda]?
+A: [NAMA PRODUK ANDA] adalah [deskripsi singkat produk Anda: apa produknya, kegunaannya, dan kelebihannya].
+
+Q: berapa harga?
+A: Harga Rp[HARGA] per [SATUAN, contoh: sachet/pcs/pack].
+Untuk order silakan ketik PESAN.
+
+Q: ada varian apa saja?
+A: Ada [JUMLAH] varian, yaitu [VARIAN 1] dan [VARIAN 2].
+Harga semua varian sama.
+
+Q: 1 [satuan] untuk berapa?
+A: 1 [SATUAN] [NAMA PRODUK ANDA] digunakan untuk sekitar [TAKARAN, contoh: 0,5 kg bahan].
+Untuk [TAKARAN LEBIH BESAR] gunakan sekitar [JUMLAH] [SATUAN].
+
+Q: bagaimana cara memakai?
+A: [Tulis langkah pemakaian produk Anda, contoh: masukkan 1 sachet ke dalam masakan, tambah air secukupnya, aduk rata, lalu masak 15-30 menit sampai meresap.]
+
+Q: berapa lama waktu yang dibutuhkan?
+A: Sekitar [WAKTU, contoh: 15-30 menit] sampai [HASIL YANG DIHARAPKAN].
+
+Q: daya tahan berapa lama?
+A: Kalau kemasan masih tersegel, [NAMA PRODUK ANDA] tahan sekitar [WAKTU, contoh: 6 bulan] pada suhu ruang.
+Setelah dibuka, sebaiknya disimpan [TEMPAT PENYIMPANAN, contoh: di kulkas].
+
+Q: kemasan rusak bagaimana?
+A: Mohon maaf atas kendalanya.
+Jika kemasan rusak saat diterima, kami beri produk pengganti GRATIS.
+Mohon sertakan video unboxing maksimal 1x24 jam setelah paket diterima agar bisa diproses.
+
+Q: dikirim dari mana?
+A: [NAMA PRODUK ANDA] diproduksi dan dikirim dari [KOTA ANDA].
+Pengiriman via [EKSPEDISI ANDA].
+
+Q: lokasi dimana?
+A: [NAMA USAHA ANDA] berada di [KOTA ANDA].
+Maps: [TAUTAN MAPS USAHA ANDA]
+
+Q: website?
+A: Website resmi kami [ALAMAT WEBSITE ANDA].
+Silakan cek info lengkap di sana.
+
+Q: nomor owner?
+A: Untuk info lebih lanjut silakan ketik PESAN untuk order.
+Atau tanya soal produk, harga, cara pakai, dan pengiriman di sini.
+
+Q: ongkir berapa?
+A: Ongkir dihitung manual oleh admin setelah kakak konfirmasi order.
+Pengiriman dari [KOTA ANDA] via [EKSPEDISI ANDA].
+Setelah nota pesanan dibuat, admin akan infokan ongkir dan total tagihannya.
+
+Q: ada promo?
+A: Harga kami [HARGA] per [SATUAN] untuk semua pembelian.
+Silakan ketik PESAN untuk order.
+
+Q: stok ready?
+A: Stok ready.
+Silakan ketik PESAN untuk langsung order.
+
+Q: bayar bagaimana?
+A: Pembayaran hanya via [METODE PEMBAYARAN ANDA, contoh: QRIS atau transfer bank].
+Setelah bayar, kirim screenshot bukti transfer di sini.
+Batas pembayaran [BATAS WAKTU, contoh: 6 jam].
+
+Q: Apakah bisa COD?
+A: [Sesuaikan dengan kebijakan Anda. Contoh bila TIDAK menerima COD: Tidak bisa. Pembayaran hanya via [METODE PEMBAYARAN ANDA], lunas dulu sebelum barang dikirim. COD / bayar di tempat tidak tersedia.]
+
+Q: Bisa bayar di tempat?
+A: [Sesuaikan dengan kebijakan Anda — lihat jawaban COD di atas.]
+
+Q: nomor resi?
+A: Nomor resi akan diinfokan setelah pembayaran diverifikasi dan paket dikirim.
+
+Q: komposisi apa saja?
+A: [NAMA PRODUK ANDA] menggunakan [BAHAN/KOMPOSISI UTAMA].
+Ada [JUMLAH] varian, [VARIAN 1] dan [VARIAN 2], harga sama Rp[HARGA] per [SATUAN].
+Silakan ketik PESAN untuk order.

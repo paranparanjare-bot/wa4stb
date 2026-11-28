@@ -48,6 +48,8 @@
 
         <div class="card"><h3>AI Gateway Config</h3><div class="small">Gateway URL:</div><input id="aiUrl" value="AI_URL"><div class="small">API Key:</div><input id="aiKey" type="password" value="AI_KEY"><div class="small">Model:</div><input id="aiModel" value="AI_MODEL"><button onclick="saveAi()">Simpan AI Config</button></div>
 
+        <div class="card"><h3>Nomor Admin (WhatsApp)</h3><div class="small">Nomor darurat yang disebut bot saat mengarahkan pelanggan ke admin (mis. pertanyaan reseller atau hal di luar data). Berlaku langsung setelah disimpan, tanpa restart bot. Kosongkan bila belum ada nomor.</div><input id="adminPhone" value="ADMIN_PHONE" placeholder="Contoh: 081234567890 atau +6281234567890" inputmode="tel"><button onclick="saveAdminPhone()">Simpan Nomor Admin</button></div>
+
         <div class="card">
             <h3>Manajemen Lisensi Lokal</h3>
             <div class="small">Status: LIC_STATUS</div>
@@ -79,6 +81,7 @@
         async function saveKb(){const f=document.getElementById('kb').value,c=document.getElementById('kbContent').value;if(!f){alert('Pilih file dulu');return}const r=await fetch('/admin/kb/'+f,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:c})});alert((await r.json()).message)}
         async function saveTelegram(){const t=document.getElementById('tgToken').value,a=document.getElementById('tgAdmin').value;const r=await fetch('/admin/config/telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,adminId:a})});const d=await r.json();alert(d.message);if(d.success)location.reload()}
         async function saveAi(){const u=document.getElementById('aiUrl').value,k=document.getElementById('aiKey').value,m=document.getElementById('aiModel').value;const r=await fetch('/admin/config/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aiUrl:u,apiKey:k,model:m})});alert((await r.json()).message)}
+        async function saveAdminPhone(){const p=document.getElementById('adminPhone').value.trim();const r=await fetch('/admin/config/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p})});const d=await r.json();alert(d.message||JSON.stringify(d));if(d.success)location.reload()}
         async function saveLic(){
             const key=document.getElementById('licKey').value.trim();
             if(!key){alert('Masukkan kode lisensi');return}

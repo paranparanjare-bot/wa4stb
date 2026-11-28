@@ -1,0 +1,10 @@
+# CONTOH — Template alur pemesanan. Sesuaikan pertanyaan, jumlah langkah, dan pilihan pengiriman dengan usaha Anda.
+# Format tiap baris: @step <id>: <pertanyaan> || <validasi: text/phone/qty/expedition> || <disimpan sebagai>
+# Butuh varian produk? Tambah langkah sendiri, contoh: @step qtyVarianA: Order varian [NAMA VARIAN A] berapa item ? || qty || qtyVarianA
+# (Total dihitung otomatis dari semua langkah yang id-nya mengandung qty/jumlah/sachet/quantity.)
+## SECTION: ORDER_FLOW
+@step name: Sebelum order, boleh tahu nama lengkap kakak siapa ? || name || name
+@step phone: Terima kasih.\nNomor HP/WA aktif yang bisa dihubungi berapa ?\nContoh: 081234567890 || phone || phone
+@step address: Alamat lengkap untuk pengiriman ke mana ?\nJalan, RT/RW, kelurahan, kecamatan, kota. || address || address
+@step qty: Order berapa item ?\nHarga Rp10.000 per item.\nKetik angka saja. || qty || qty
+@step expedition: Pilihan pengiriman :\n1. Ekspedisi reguler [ luar kota ]\n2. Kurir instan [ dalam kota ]\n3. Ambil Sendiri [ Lokasi ada di nota pelunasan ]\nBalas dengan angka saja sesuai pilihan ya Kak. || expedition || expedition

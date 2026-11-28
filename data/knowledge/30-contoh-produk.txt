@@ -1,0 +1,48 @@
+# CONTOH — Template info produk. GANTI semua [TANDA KURUNG] dengan data produk Anda. File ini menggantikan file contoh produk sebelumnya.
+## SECTION: INFO
+@info: [NAMA PRODUK ANDA] adalah [deskripsi singkat produk, contoh: produk praktis untuk keluarga Indonesia, dibuat dari bahan alami pilihan].
+@info: Keunggulan [NAMA PRODUK ANDA]: [tulis 2-3 keunggulan, contoh: bahan alami pilihan dengan kualitas terbaik, siap pakai tanpa persiapan lama, resep asli yang sudah disesuaikan dengan selera pelanggan].
+@info: Harga: Rp[HARGA] per [SATUAN, contoh: sachet/pcs/pack] ([BERAT/ISI, contoh: 75 gram]), untuk [TAKARAN, contoh: 0,5 kg bahan]. Tersedia [JUMLAH] varian: [VARIAN 1] dan [VARIAN 2], harga sama untuk semua varian.
+@info: Varian [NAMA PRODUK ANDA]: [VARIAN 1] dan [VARIAN 2].
+@info: 1 [SATUAN] berisi [BERAT/ISI], diformulasikan khusus untuk [TAKARAN, contoh: 0,5 kg bahan].
+@info: Produksi dan pengiriman dari [KOTA ANDA]. Pengiriman via [EKSPEDISI ANDA].
+@info: Pembayaran: pesanan diproses setelah pembayaran dikonfirmasi lunas.
+@info: [TIPS PEMAKAIAN, contoh: produk sudah siap pakai dan rasanya kuat, gunakan secara bertahap sesuai selera].
+@info: Layanan CS WhatsApp [JAM LAYANAN ANDA, contoh: 08.00-21.00], konsultasi gratis.
+
+## SECTION: PANDUAN
+Panduan memakai [NAMA PRODUK ANDA]:
+1. Siapkan [BAHAN, contoh: 0,5 kg bahan utama].
+2. Masukkan 1 [SATUAN] [NAMA PRODUK ANDA].
+3. [LANGKAH BERIKUTNYA, contoh: tambah air secukupnya, aduk rata].
+4. [LANGKAH BERIKUTNYA, contoh: masak 15-30 menit hingga meresap sempurna].
+5. [LANGKAH TERAKHIR, contoh: koreksi rasa sebelum disajikan].
+Ide kreasi: [tulis 2-3 ide penggunaan lain produk Anda].
+
+## SECTION: FAQ
+Q: Berapa harganya?
+A: Rp[HARGA] per [SATUAN], untuk [TAKARAN]. Tersedia [JUMLAH] varian: [VARIAN 1] dan [VARIAN 2], harganya sama.
+
+Q: Apa saja varian [nama produk anda]?
+A: Ada [JUMLAH] varian: [VARIAN 1] dan [VARIAN 2]. Harganya sama, Rp[HARGA] per [SATUAN] untuk [TAKARAN].
+
+Q: Tahan berapa lama?
+A: [WAKTU, contoh: 6 bulan] di suhu ruang (segel tertutup). Simpan [TEMPAT PENYIMPANAN] jika sudah dibuka.
+
+Q: Berapa lama waktu pemakaian?
+A: Cukup [WAKTU, contoh: 15-30 menit] hingga meresap sempurna.
+
+Q: Satu [satuan] untuk berapa?
+A: 1 [SATUAN] untuk [TAKARAN]. Untuk kebutuhan lain, sesuaikan takaran sesuai selera.
+
+Q: Bagaimana cara bayar dan pengiriman?
+A: Pesanan diproses setelah pembayaran dikonfirmasi lunas. Pengiriman dari [KOTA ANDA] via [EKSPEDISI ANDA].
+
+Q: Bagaimana jika kemasan rusak saat diterima?
+A: Jika kemasan rusak saat diterima, kami kirim produk pengganti gratis. Wajib menyertakan video unboxing maksimal 1x24 jam setelah paket diterima.
+
+Q: [Nama produk anda] bisa dipakai untuk apa saja?
+A: Untuk [KEGUNAAN UTAMA] dan kreasi lain seperti [IDE KREASI 1], [IDE KREASI 2]. Produk sudah siap pakai, jadi gunakan bertahap sesuai selera.
+
+Q: Di mana lokasi [nama usaha anda]?
+A: Di [KOTA ANDA]. Produksi dan pengiriman dari [KOTA ANDA].

@@ -81,7 +81,7 @@ function findKbAnswer(query) {
       const question = String(match[1]).trim().toLowerCase();
       const answer = String(match[2]).trim();
       if (q.includes(question) || question.includes(q)) {
-        return answer;
+        return answer.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
       }
     }
   }
@@ -91,7 +91,7 @@ function findKbAnswer(query) {
 
 function searchKnowledgeBase(query) {
   const kbText = readKnowledgeBase();
-  return kbText ? kbText : null;
+  return kbText ? kbText.replace(/\\n/g, '\n').replace(/\\t/g, '\t') : null;
 }
 
 function buildBusinessMenu() {
@@ -117,7 +117,15 @@ function hasAIConfig() {
 }
 
 function getAdminContactPhone() {
-  const contact = process.env.BUSINESS_CONTACT || '';
+  // Baca segar dari .env setiap kali dipanggil, supaya nomor yang baru
+  // disimpan lewat dashboard admin langsung berlaku tanpa restart bot.
+  let contact = '';
+  try {
+    const { parseEnvFile } = require('./config-store');
+    const env = parseEnvFile();
+    contact = env.BUSINESS_CONTACT || '';
+  } catch (e) {}
+  if (!contact) contact = process.env.BUSINESS_CONTACT || '';
   return contact.replace(/\D/g, '');
 }
 

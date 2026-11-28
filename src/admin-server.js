@@ -8,7 +8,6 @@ const { verifyLogin, changePassword } = require('./auth-handler');
 const { getWAStatus, getLastQR } = require('./telegram-handler');
 const app = express();
 const port = Number(process.env.ADMIN_PORT || 3000);
-const licenseHubUrl = (process.env.LICENSE_HUB_URL || 'https://auth-portal-sckh.onrender.com').replace(/\/$/, '');
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const VIEWS_DIR = path.join(__dirname, '..', 'views');
 const sessionSecretFile = path.join(DATA_DIR, 'admin-session-secret');
@@ -141,8 +140,16 @@ function readEnvTelegram() {
   return { token: get('TELEGRAM_BOT_TOKEN'), adminId: get('TELEGRAM_ADMIN_ID') };
 }
 
+function readEnvValue(key) {
+  const envPath = path.join(DATA_DIR, '..', '.env');
+  if (!fs.existsSync(envPath)) return '';
+  const content = fs.readFileSync(envPath, 'utf8');
+  const matches = [...content.matchAll(new RegExp('^\\s*' + key + '=(.*)$', 'gm'))];
+  return matches.length ? matches[matches.length - 1][1].trim() : '';
+}
+
 function readLicenseState() {
-  const f = path.join(DATA_DIR, 'license-state.json');
+  const f = path.join(DATA_DIR, 'access-state.json');
   if (!fs.existsSync(f)) return null;
   try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch(e) { return null; }
 }
@@ -181,6 +188,7 @@ function renderAdminHtml(isConnected, qr, ai, tg, lic) {
     .replace('AI_URL', esc(ai.aiUrl))
     .replace('AI_KEY', esc(ai.apiKey))
     .replace('AI_MODEL', esc(ai.model))
+    .replace('ADMIN_PHONE', esc(readEnvValue('BUSINESS_CONTACT')))
     .replace('LIC_STATUS', licStatus)
     .replace('LIC_KEY', lic ? esc(lic.key) : '')
     .replace('LIC_INFO', licInfo)
@@ -330,18 +338,34 @@ app.post('/admin/config/telegram', (req, res) => {
   res.json({ success: true, message: 'Telegram Config saved to .env' });
 });
 
+app.post('/admin/config/contact', (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ message: 'Unauthorized' });
+  const raw = String(req.body.phone || '').trim();
+  const phone = raw.replace(/[\s\-()]/g, '');
+  if (phone && !/^\+?\d{8,15}$/.test(phone)) {
+    return res.status(400).json({ success: false, message: 'Format nomor tidak valid. Gunakan hanya angka, boleh diawali + (contoh: 081234567890 atau +6281234567890).' });
+  }
+  const envPath = path.join(DATA_DIR, '..', '.env');
+  let c = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
+  const lines = c.split(/\r?\n/).filter(line => !/^\s*BUSINESS_CONTACT=/.test(line));
+  if (phone) lines.push('BUSINESS_CONTACT=' + phone);
+  fs.writeFileSync(envPath, lines.join('\n').trim() + '\n');
+  process.env.BUSINESS_CONTACT = phone;
+  res.json({ success: true, message: phone ? 'Nomor admin disimpan: ' + phone : 'Nomor admin dikosongkan', phone });
+});
+
 app.post('/admin/auth/activate-license', async (req, res) => {
   if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
-  const { activateLicense } = require('./license-handler');
-  const result = await activateLicense(req.body.key);
+  const { activate } = require('./access-gate');
+  const result = await activate(req.body.key);
   res.json(result);
 });
 
 app.post('/admin/auth/revoke-license', async (req, res) => {
   if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
   try {
-    const { revokeLicense } = require('./license-handler');
-    const result = await revokeLicense();
+    const { revoke } = require('./access-gate');
+    const result = await revoke();
     res.status(result.success ? 200 : 502).json(result);
   } catch (e) {
     log('error', 'admin', 'Failed to revoke license', { error: e.message });
@@ -352,15 +376,11 @@ app.post('/admin/auth/revoke-license', async (req, res) => {
 app.post('/admin/auth/request-license', async (req, res) => {
     if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
     try {
-        const r = await fetch(licenseHubUrl + '/admin/send-license', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ targetTelegramId: 'AdminDashboard' })
-        });
-        const d = await r.json();
-        res.json(d);
+        const { claim } = require('./access-gate');
+        const result = await claim();
+        res.json(result);
     } catch(e) {
-        res.json({ success: false, message: 'Gagal menghubungi License Hub: ' + e.message });
+        res.json({ success: false, message: 'Gagal menghubungi server lisensi: ' + e.message });
     }
 });
 

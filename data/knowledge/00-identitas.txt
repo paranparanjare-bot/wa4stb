@@ -1,1 +1,18 @@
-Kamu adalah CS yang ramah dan cerdas, mampu menjawab semua pertanyaan pengetahuan umum dengan baik
+# CONTOH — Template identitas usaha. GANTI semua nilai di bawah dengan data usaha Anda (lewat Admin Panel atau edit file ini).
+# Semua nilai di sini HANYA CONTOH (termasuk angka harga dan nomor 081200000000) — jangan pakai apa adanya untuk usaha sungguhan.
+# Format: tiap baris @nama_kunci: nilai. Nilai boleh memakai \n untuk baris baru.
+## SECTION: CONFIG
+@greeting: Halo...\nSelamat datang di [NAMA USAHA ANDA].\nAda yang bisa saya bantu ?\nMau tanya tentang produk, cara pakai, atau order ?\nUntuk order silahkan ketik PESAN
+@menu_trigger: menu, halo, hai, hi, help, mulai, pagi, siang, malam, assalamualaikum, tes, halo kak
+@order_trigger: pesan, order, beli, mau order, mau beli, checkout, mau pesan
+@cancel_trigger: batal, cancel, /cancel, gajadi, gak jadi
+@yes_keywords: ya, y, ok, oke, iya, confirm, konfirmasi, benar, setuju, lanjut, setuju kak
+@no_keywords: batal, cancel, salah, ubah, ganti, tidak
+@fallback_message: Maaf, untuk informasi tersebut saya belum memiliki data yang cukup.\nSilakan ketik PESAN untuk order.\nAtau tanya soal produk, harga, cara pakai, dan pengiriman.
+@payment_info: Silakan bayar via [METODE PEMBAYARAN ANDA, contoh: QRIS atau transfer bank].\nSetelah bayar, kirim screenshot bukti transfer di sini ya.
+@payment_deadline_minutes: 360
+@nota_prefix: ORD
+@price_per_item: 10000
+@admin_phone_real: 081200000000
+@bank_info: [BANK ANDA] [NOMOR REKENING CONTOH] a/n [NAMA PEMEGANG REKENING]
+@maps_url: https://maps.google.com/?q=[ALAMAT USAHA ANDA]

@@ -324,7 +324,7 @@ Setelah bot berhasil dijalankan dan Anda masuk ke Admin Panel, **Anda HARUS meng
 Jika Anda ingin menggunakan lisensi berbayar dengan fitur lebih lengkap:
 
 1. **Hubungi kami untuk mendapatkan Kode Lisensi:**
-   - 📱 Telegram: **[@BR_digitalcreative](https://t.me/BR_digitalcreative)**
+   - 📱 Telegram: **[@username_telegram_anda](https://t.me/username_telegram_anda)**
    - Informasikan kebutuhan Anda dan dapatkan paket lisensi yang sesuai
    - Admin akan memberikan **Kode Lisensi** untuk aktivasi
 

@@ -39,6 +39,8 @@ function emptyData() {
   };
 }
 
+function unescapeN(s) { return String(s).replace(/\\n/g, '\n').replace(/\\t/g, '\t'); }
+
 function parseValue(v) {
   const s = String(v).trim();
   if (/^\d+$/.test(s)) return parseInt(s, 10);
@@ -60,7 +62,7 @@ function parseStepLine(body) {
   const parts = body.slice(idx + 1).split('||').map(p => p.trim());
   return {
     id,
-    question: parts[0] || '',
+    question: (parts[0] || '').replace(/\\n/g, '\n').replace(/\\t/g, '\t'),
     validation: parts[1] || 'text',
     saveAs: parts[2] || id,
   };
@@ -112,13 +114,13 @@ function parseKb() {
         const step = parseStepLine((sub || '') + ':' + val);
         if (step) data.steps.push(step);
       } else if (key === 'product') {
-        data.products.push(val.trim());
+        data.products.push(unescapeN(val.trim()));
       } else if (key === 'info') {
-        data.info.push(val.trim());
+        data.info.push(unescapeN(val.trim()));
       } else if (key === 'faq') {
-        data.faq.push(val.trim());
+        data.faq.push(unescapeN(val.trim()));
       } else {
-        data.config[key] = val.trim();
+        data.config[key] = unescapeN(val.trim());
       }
     }
   }
@@ -160,7 +162,7 @@ function getSteps() {
 }
 
 function getRaw() {
-  return parseKb().raw;
+  return unescapeN(parseKb().raw);
 }
 
 function getFaq() {

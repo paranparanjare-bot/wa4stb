@@ -10,8 +10,30 @@ const { saveReceipt, getQRISPath } = require('./media-manager');
 const { sendMsg, sendPhotoMsg } = require('./telegram-handler');
 const kb = require('./kb-loader');
 
+// --- Indikator "sedang mengetik" (Baileys presence) ---
+// Presence "composing" di WhatsApp kedaluwarsa dalam beberapa detik,
+// jadi dikirim ulang berkala selama proses berjalan, dari sebelum
+// panggilan AI sampai balasan terkirim (try/finally). Semua pemanggilan
+// dibungkus aman: gagal kirim presence TIDAK boleh menggagalkan balasan.
+const TYPING_REFRESH_MS = 5000;
+
+async function startTyping(sock, jid) {
+  const send = async () => {
+    try { await sock.sendPresenceUpdate('composing', jid); } catch (e) { /* abaikan */ }
+  };
+  await send();
+  return setInterval(() => { send(); }, TYPING_REFRESH_MS);
+}
+
+async function stopTyping(sock, jid, timer) {
+  if (timer) clearInterval(timer);
+  try { await sock.sendPresenceUpdate('paused', jid); } catch (e) { /* abaikan */ }
+}
+
 function validateInput(validation, text) {
   if (validation === 'number') return /^\d+$/.test(text.replace(/\D/g, ''));
+  if (validation === 'qty') return /^\d+$/.test(text.replace(/\D/g, ''));
+  if (validation === 'expedition') return /^[123]$/.test(text.trim());
   if (validation === 'phone') return text.replace(/\D/g, '').length >= 8;
   if (validation === 'name') return text.trim().length >= 2;
   if (validation === 'address') return text.trim().length >= 5;
@@ -19,7 +41,8 @@ function validateInput(validation, text) {
 }
 
 function normalizeValue(validation, text) {
-  if (validation === 'phone' || validation === 'number') return text.replace(/\D/g, '');
+  if (validation === 'phone' || validation === 'number' || validation === 'qty') return text.replace(/\D/g, '');
+  if (validation === 'expedition') return text.trim();
   return text.trim();
 }
 
@@ -164,8 +187,8 @@ async function handleMessage(sock, chatId, msg) {
   }
 
   // --- AI chat & KB fallback with Telegram forward ---
-  const { getIsLicensed } = require('./license-handler');
-  if (!getIsLicensed()) return;
+  const { isActive } = require('./access-gate');
+  if (!isActive()) return;
 
   const kbAnswer = findKbAnswer(text);
   if (kbAnswer) {
@@ -174,6 +197,8 @@ async function handleMessage(sock, chatId, msg) {
   }
 
   if (hasAIConfig()) {
+    const typingTimer = await startTyping(sock, from);
+    try {
     const answer = await askAI(text);
     if (answer.includes(NOT_FOUND_MARKER)) {
       const adminId = process.env.TELEGRAM_ADMIN_ID;
@@ -185,6 +210,9 @@ async function handleMessage(sock, chatId, msg) {
       await sock.sendMessage(from, { text: fallbackMsg });
     } else {
       await sock.sendMessage(from, { text: answer });
+    }
+    } finally {
+      await stopTyping(sock, from, typingTimer);
     }
     return;
   }
