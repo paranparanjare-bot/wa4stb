@@ -94,7 +94,8 @@ app.use('/admin', (req, res, next) => {
   next();
 });
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+// Limit dinaikkan dari default 100kb agar upload gambar QRIS (base64, maks 2 MB) bisa lewat.
+app.use(express.json({ limit: '5mb' }));
 app.use(session({ secret: sessionSecret, store: new FileSessionStore(path.join(DATA_DIR, 'admin-sessions.json')), resave: false, saveUninitialized: false, rolling: true, cookie: { maxAge: 30 * 24 * 60 * 60 * 1000, httpOnly: true } }));
 
 app.use('/admin', (req, res, next) => {
@@ -159,6 +160,34 @@ function isLicenseActive(lic) {
   return Boolean(lic && lic.key && lic.expires_at && new Date(lic.expires_at) > new Date());
 }
 
+// ---- Gambar QRIS (hanya tersimpan lokal di data/media/qris/, tidak pernah ke GitHub) ----
+// telegram-handler.js membaca data/media/qris/qris.jpg saat mengirim nota tagihan akhir.
+const QRIS_DIR = path.join(DATA_DIR, 'media', 'qris');
+const QRIS_FILE = path.join(QRIS_DIR, 'qris.jpg');
+const QRIS_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+
+function getQrisInfo() {
+  try {
+    if (!fs.existsSync(QRIS_FILE)) return null;
+    const st = fs.statSync(QRIS_FILE);
+    return { size: st.size, mtime: st.mtime };
+  } catch (e) { return null; }
+}
+
+function detectImageKind(buf) {
+  if (buf.length >= 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'jpeg';
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'png';
+  if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
+function clearQrisDir() {
+  if (!fs.existsSync(QRIS_DIR)) return;
+  for (const f of fs.readdirSync(QRIS_DIR)) {
+    try { fs.unlinkSync(path.join(QRIS_DIR, f)); } catch (e) {}
+  }
+}
+
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 function renderAdminHtml(isConnected, qr, ai, tg, lic, upd) {
@@ -182,9 +211,18 @@ function renderAdminHtml(isConnected, qr, ai, tg, lic, upd) {
     }
   }
   const statusDisplay = isConnected ? 'Connected' : 'Disconnected';
+  const qris = getQrisInfo();
+  const qrisStatus = qris
+    ? '<span style="color:#10b981">Sudah ada</span> — ' + (qris.size / 1024).toFixed(0) + ' KB, diunggah ' + qris.mtime.toLocaleString('id-ID')
+    : '<span style="color:#f59e0b">Belum ada gambar QRIS</span> — nota tagihan hanya teks sampai gambar diunggah.';
+  const qrisPreview = qris
+    ? '<img src="/admin/config/qris/image?t=' + Date.now() + '" style="width:220px;max-width:100%;border-radius:8px;border:1px solid #334155">'
+    : '<p class="small">Belum ada gambar. Unggah gambar QRIS di bawah ini.</p>';
   const rawHtml = fs.readFileSync(path.join(VIEWS_DIR, 'admin.html'), 'utf8');
   return rawHtml
     .replace('STATUS_DISPLAY', statusDisplay)
+    .replace('QRIS_STATUS', qrisStatus)
+    .replace('QRIS_PREVIEW', qrisPreview)
     .replace('DISABLE_START', isConnected ? 'disabled' : '')
     .replace('DISABLE_STOP', !isConnected ? 'disabled' : '')
     .replace('QR_QRIMG', (fs.existsSync(path.join(__dirname, '..', 'public', 'qr-tmp.png')) ? '<img src="/qr-tmp.png?t=' + Date.now() + '" style="width:250px;max-width:100%;border-radius:8px">' : '<p style="color:#666">QR tidak tersedia. Klik Start Bot dulu.</p>'))
@@ -360,6 +398,54 @@ app.post('/admin/config/contact', (req, res) => {
   fs.writeFileSync(envPath, lines.join('\n').trim() + '\n');
   process.env.BUSINESS_CONTACT = phone;
   res.json({ success: true, message: phone ? 'Nomor admin disimpan: ' + phone : 'Nomor admin dikosongkan', phone });
+});
+
+// ---- Gambar QRIS ----
+// Semua route di bawah ini sudah dilindungi auth admin oleh middleware /admin
+// di atas (dan dicek ulang per-route seperti route config lain).
+app.get('/admin/config/qris/image', (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ message: 'Unauthorized' });
+  if (!fs.existsSync(QRIS_FILE)) return res.status(404).json({ message: 'Belum ada gambar QRIS' });
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(QRIS_FILE);
+});
+
+app.post('/admin/config/qris/upload', (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  const dataUrl = String(req.body?.dataUrl || '');
+  const m = dataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return res.status(400).json({ success: false, message: 'Format gambar tidak valid. Pilih file JPG, PNG, atau WebP.' });
+  let buf;
+  try { buf = Buffer.from(m[2], 'base64'); } catch (e) {
+    return res.status(400).json({ success: false, message: 'Data gambar rusak.' });
+  }
+  if (buf.length === 0 || buf.length > QRIS_MAX_BYTES) {
+    return res.status(400).json({ success: false, message: 'Ukuran gambar maksimal 2 MB.' });
+  }
+  const kind = detectImageKind(buf);
+  if (!kind) return res.status(400).json({ success: false, message: 'File bukan gambar JPG/PNG/WebP yang valid.' });
+  try {
+    fs.mkdirSync(QRIS_DIR, { recursive: true });
+    clearQrisDir();
+    fs.writeFileSync(QRIS_FILE, buf);
+    log('info', 'admin', 'QRIS image uploaded', { kind, size: buf.length });
+    res.json({ success: true, message: 'Gambar QRIS disimpan (' + kind.toUpperCase() + ', ' + (buf.length / 1024).toFixed(0) + ' KB). Nota tagihan kini melampirkan gambar ini.' });
+  } catch (e) {
+    log('error', 'admin', 'QRIS upload failed', { error: e.message });
+    res.status(500).json({ success: false, message: 'Gagal menyimpan gambar: ' + e.message });
+  }
+});
+
+app.post('/admin/config/qris/delete', (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  try {
+    clearQrisDir();
+    log('info', 'admin', 'QRIS image deleted');
+    res.json({ success: true, message: 'Gambar QRIS dihapus. Nota tagihan kembali teks saja.' });
+  } catch (e) {
+    log('error', 'admin', 'QRIS delete failed', { error: e.message });
+    res.status(500).json({ success: false, message: 'Gagal menghapus gambar: ' + e.message });
+  }
 });
 
 app.post('/admin/auth/activate-license', async (req, res) => {

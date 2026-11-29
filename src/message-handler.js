@@ -81,11 +81,10 @@ async function handleMessage(sock, chatId, msg) {
   const orderTriggers = kb.getConfigList('order_trigger', ['pesan', 'order', '/order', 'beli']);
   if (stateIdx <= 0 && orderTriggers.some(t => lower === t.toLowerCase())) {
     resetTransaction(from);
-    const waNumber = from.replace(/@.*/, '');
     createOrder(from);
     if (steps.length > 0) {
       const first = steps[0];
-      setTransaction(from, first.id, { waNumber });
+      setTransaction(from, first.id);
       await sock.sendMessage(from, { text: first.question });
     } else {
       await sock.sendMessage(from, { text: 'Maaf, alur pemesanan belum dikonfigurasi di Knowledge Base.' });
@@ -111,7 +110,7 @@ async function handleMessage(sock, chatId, msg) {
         const deadlineMin = kb.getConfig('payment_deadline_minutes', 180);
         const deadlineAt = Date.now() + deadlineMin * 60 * 1000;
         setTransaction(from, 'nota_sent', { notaNumber, deadlineAt });
-        await sock.sendMessage(from, { text: 'Pesanan dikonfirmasi\nNomor Nota: *' + notaNumber + '*\n\nMohon tunggu, admin sedang menghitung ongkir...' });
+        await sock.sendMessage(from, { text: 'Pesanan dikonfirmasi\nNomor Nota: *' + notaNumber + '*\n\nMohon tunggu, admin sedang menghitung ongkir.' });
         const adminId = process.env.TELEGRAM_ADMIN_ID;
         if (adminId) sendMsg(adminId, getNotaMessage(from));
         return;
@@ -143,7 +142,9 @@ async function handleMessage(sock, chatId, msg) {
           const buffer = await downloadMediaMessage(msg, 'buffer', {});
           saveReceipt((txn.data.notaNumber || 'receipt') + '-' + Date.now() + '.jpg', buffer);
           if (adminId) {
-            const caption = '📸 *Bukti bayar diterima*\nNota: *' + (txn.data.notaNumber || '-') + '*\nCustomer: ' + (txn.data.name || '-') + '\nWA: ' + (txn.data.waNumber || from.replace(/@.*/, '')) + '\n\nKetik `/lunas' + (txn.data.notaNumber || '') + '` untuk verifikasi';
+            // WA = nomor HP asli pelanggan (txn.data.phone). Jangan pernah pakai chatId/LID mentah.
+            const waLine = txn.data.phone ? '\nWA: ' + txn.data.phone : '';
+            const caption = '📸 *Bukti bayar diterima*\nNota: *' + (txn.data.notaNumber || '-') + '*\nCustomer: ' + (txn.data.name || '-') + waLine + '\n\nKetik `/lunas ' + (txn.data.notaNumber || '') + '` untuk verifikasi';
             await sendPhotoMsg(adminId, buffer, caption);
           }
         } catch (e) { log('error', 'msg-handler', 'Forward screenshot failed', { error: e.message }); }
@@ -173,7 +174,9 @@ async function handleMessage(sock, chatId, msg) {
         await sock.sendMessage(from, { text: 'Mohon isi dengan benar ya. ' + step.question });
         return;
       }
-      const data = {}; data[step.saveAs] = normalizeValue(step.validation, text);
+      let value = normalizeValue(step.validation, text);
+      if (step.validation === 'expedition') value = kb.resolveOptionValue(step.question, text);
+      const data = {}; data[step.saveAs] = value;
       const nextStep = steps[stepIdx + 1];
       if (nextStep) {
         setTransaction(from, nextStep.id, data);
@@ -204,8 +207,10 @@ async function handleMessage(sock, chatId, msg) {
       const adminId = process.env.TELEGRAM_ADMIN_ID;
       const fallbackMsg = answer.replace(NOT_FOUND_MARKER, '').trim() || kb.getConfig('fallback_message', 'Maaf, informasi tersebut belum tersedia. Silakan hubungi admin kami.');
       if (adminId) {
-        const senderWa = from.replace(/@.*/, '');
-        sendMsg(adminId, `🚨 *Pertanyaan Customer Tidak Ditemukan di KB*\n\nDari: +${senderWa}\nPesan: "${text}"\n\nAI: "${answer}"\n\nSilakan balas langsung ke customer.`);
+        // Identitas pengirim = nomor HP asli bila ada (bukan chatId/LID mentah).
+        const senderTxn = getTransaction(from);
+        const senderLabel = senderTxn.data.phone ? '+' + senderTxn.data.phone : (senderTxn.data.name || 'customer WA');
+        sendMsg(adminId, `🚨 *Pertanyaan Customer Tidak Ditemukan di KB*\n\nDari: ${senderLabel}\nPesan: "${text}"\n\nAI: "${answer}"\n\nSilakan balas langsung ke customer.`);
       }
       await sock.sendMessage(from, { text: fallbackMsg });
     } else {

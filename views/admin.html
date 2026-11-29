@@ -65,6 +65,8 @@
 
         <div class="card"><h3>Nomor Admin (WhatsApp)</h3><div class="small">Nomor darurat yang disebut bot saat mengarahkan pelanggan ke admin (mis. pertanyaan reseller atau hal di luar data). Berlaku langsung setelah disimpan, tanpa restart bot. Kosongkan bila belum ada nomor.</div><input id="adminPhone" value="ADMIN_PHONE" placeholder="Contoh: 081234567890 atau +6281234567890" inputmode="tel"><button onclick="saveAdminPhone()">Simpan Nomor Admin</button></div>
 
+        <div class="card"><h3>Gambar QRIS</h3><div class="small">Gambar QRIS yang dilampirkan ke nota tagihan akhir pelanggan (setelah admin kirim /ongkir). Berlaku langsung setelah diunggah, tanpa restart bot. File hanya tersimpan di perangkat ini (folder data) dan <b>tidak pernah</b> ikut ke GitHub.</div><div style="margin:10px 0">QRIS_PREVIEW</div><div class="small">Status: QRIS_STATUS</div><input type="file" id="qrisFile" accept="image/jpeg,image/png,image/webp" style="margin-top:8px"><div class="flex"><button onclick="uploadQris()" style="flex:1">Unggah Gambar QRIS</button><button class="danger" onclick="deleteQris()" style="flex:1">Hapus Gambar</button></div><div id="qrisMsg" class="small" style="margin-top:8px;color:#38bdf8"></div></div>
+
         <div class="card">
             <h3>Manajemen Lisensi Lokal</h3>
             <div class="small">Status: LIC_STATUS</div>
@@ -97,6 +99,30 @@
         async function saveTelegram(){const t=document.getElementById('tgToken').value,a=document.getElementById('tgAdmin').value;const r=await fetch('/admin/config/telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t,adminId:a})});const d=await r.json();alert(d.message);if(d.success)location.reload()}
         async function saveAi(){const u=document.getElementById('aiUrl').value,k=document.getElementById('aiKey').value,m=document.getElementById('aiModel').value;const r=await fetch('/admin/config/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aiUrl:u,apiKey:k,model:m})});alert((await r.json()).message)}
         async function saveAdminPhone(){const p=document.getElementById('adminPhone').value.trim();const r=await fetch('/admin/config/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p})});const d=await r.json();alert(d.message||JSON.stringify(d));if(d.success)location.reload()}
+        async function uploadQris(){
+            const f=document.getElementById('qrisFile').files[0];
+            const msg=document.getElementById('qrisMsg');
+            if(!f){msg.innerText='Pilih file gambar dulu (JPG/PNG/WebP, maks 2 MB).';return}
+            if(f.size>2*1024*1024){msg.innerText='File terlalu besar (maks 2 MB).';return}
+            msg.innerText='Mengunggah...';
+            const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('gagal membaca file'));r.readAsDataURL(f)});
+            try{
+                const r=await fetch('/admin/config/qris/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl})});
+                if(r.status===401){location.href='/admin/login';return}
+                const d=await r.json();
+                msg.innerText=d.message||JSON.stringify(d);
+                if(d.success) setTimeout(()=>location.reload(),1200);
+            }catch(e){msg.innerText='Gagal mengunggah: '+e.message}
+        }
+        async function deleteQris(){
+            if(!confirm('Hapus gambar QRIS? Nota tagihan akan kembali teks saja.')) return;
+            const msg=document.getElementById('qrisMsg');
+            const r=await fetch('/admin/config/qris/delete',{method:'POST',credentials:'same-origin'});
+            if(r.status===401){location.href='/admin/login';return}
+            const d=await r.json();
+            msg.innerText=d.message||JSON.stringify(d);
+            if(d.success) setTimeout(()=>location.reload(),1200);
+        }
         async function saveLic(){
             const key=document.getElementById('licKey').value.trim();
             if(!key){alert('Masukkan kode lisensi');return}

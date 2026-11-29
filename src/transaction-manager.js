@@ -16,7 +16,10 @@ function getTransaction(chatId) {
 
 function setTransaction(chatId, state, data = {}) {
   const existing = transactions.get(chatId) || { state: 'idle', data: {} };
-  transactions.set(chatId, { state, data: { ...existing.data, ...data } });
+  const merged = { ...existing.data, ...data, updatedAt: Date.now() };
+  transactions.set(chatId, { state, data: merged });
+  // Jaga indeks nota -> chatId agar /ongkir & /lunas bisa menemukan transaksi.
+  if (merged.notaNumber) notaIndex.set(merged.notaNumber, chatId);
 }
 
 function resetTransaction(chatId) {
@@ -82,28 +85,37 @@ function getOrderedItems(chatId) {
   for (const s of steps) {
     const val = txn.data[s.saveAs];
     if (val === undefined || val === '') continue;
-    lines.push('• ' + (s.question || s.id) + ': ' + val);
+    const label = s.label || s.id;
+    const unit = s.unit ? ' ' + s.unit : '';
+    lines.push(label + ': ' + val + unit);
   }
   return lines.join('\n');
+}
+
+// Rekap bersih: hanya data pesanan (dipakai ringkasan WA & nota Telegram).
+function getOrderRecap(chatId) {
+  const totalProduct = getTotalProduct(chatId);
+  return [
+    'RINGKASAN PESANAN:',
+    getOrderedItems(chatId),
+    'Total Harga Produk: ' + formatCurrency(totalProduct),
+  ].join('\n');
 }
 
 function getNotaMessage(chatId) {
   const txn = getTransaction(chatId);
   const d = txn.data;
-  const totalProduct = getTotalProduct(chatId);
-  const waNum = d.waNumber || chatId.replace(/@.*/, '');
-
+  // Salinan persis rekap pesanan + perintah /ongkir (nomor nota sudah terisi)
+  // dalam blok kode agar sekali ketuk tersalin di Telegram.
   return [
-    '📋 *NOTA SEMENTARA* — ' + d.notaNumber,
+    getOrderRecap(chatId),
     '',
-    'Customer: ' + (d.name || '-'),
-    'WA: ' + waNum,
-    getOrderedItems(chatId),
-    'Total Produk: *' + formatCurrency(totalProduct) + '*',
+    'Nomor Nota: ' + d.notaNumber,
     '',
-    'Ongkir: _belum diisi_',
-    '',
-    'Ketik /ongkir ' + d.notaNumber + ' [nominal] untuk isi ongkir',
+    'Untuk isi ongkir, salin perintah di bawah ini lalu isi nominalnya:',
+    '```',
+    '/ongkir ' + d.notaNumber + ' ',
+    '```',
   ].join('\n');
 }
 
@@ -122,8 +134,6 @@ function getFinalNotaMessage(chatId) {
   return [
     '📋 *NOTA PEMESANAN* — ' + d.notaNumber,
     '',
-    'Nama: ' + (d.name || '-'),
-    'WA: ' + (d.waNumber || chatId.replace(/@.*/, '')),
     getOrderedItems(chatId),
     '───────────────',
     'Total Produk: ' + formatCurrency(totalProduct),
@@ -155,19 +165,13 @@ function getReceiptMessage(chatId) {
     '',
     'Terima kasih sudah order 🙏',
     'Pesanan Anda akan segera kami proses.',
+    'Mohon ditunggu ya, produk Anda sedang kami proses untuk pengiriman.',
   ].join('\n');
 }
 
 function getOrderSummary(chatId) {
-  const txn = getTransaction(chatId);
-  const d = txn.data;
-  const totalProduct = getTotalProduct(chatId);
-
   return [
-    'RINGKASAN PESANAN:',
-    'Nama: ' + (d.name || '-'),
-    getOrderedItems(chatId),
-    'Total Harga Produk: ' + formatCurrency(totalProduct),
+    getOrderRecap(chatId),
     '',
     'Apakah data ini sudah benar? (Jawab *YA* untuk lanjut, *BATAL* untuk batalkan)',
   ].join('\n');
@@ -194,7 +198,7 @@ function expireTransaction(chatId) {
 function getAllPending() {
   const pending = [];
   for (const [chatId, txn] of transactions) {
-    if (['nota_sent', 'awaiting_payment', 'payment_verified'].includes(txn.state)) {
+    if (['nota_sent', 'awaiting_payment', 'payment_verified', 'completed'].includes(txn.state)) {
       pending.push({ chatId, txn });
     }
   }
@@ -205,6 +209,6 @@ module.exports = {
   getStepFlow,
   getTransaction, setTransaction, resetTransaction, createOrder,
   generateNotaNumber, findTransactionByNota, notaIndex,
-  getTotalProduct, getOrderedItems, getNotaMessage, getFinalNotaMessage, getReceiptMessage, getOrderSummary,
+  getTotalProduct, getOrderedItems, getOrderRecap, getNotaMessage, getFinalNotaMessage, getReceiptMessage, getOrderSummary,
   checkExpiredTransactions, expireTransaction, getAllPending,
 };

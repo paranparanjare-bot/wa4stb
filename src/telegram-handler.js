@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const fetch = global.fetch;
-const FormData = require('form-data');
 const { log, DATA_DIR, LOGS_DIR, formatCurrency } = require('./utils');
 const {
   findTransactionByNota, setTransaction,
@@ -34,23 +33,52 @@ async function sendMsg(chatId, text, opts = {}) {
   } catch (e) { log('error', 'telegram', 'Send failed', { error: e.message }); }
 }
 
+// Deteksi jenis file dari magic bytes agar filename & contentType cocok
+// dengan isi sebenarnya (JPEG dari WA jangan dikirim sebagai image/png).
+function detectPhotoMeta(buffer) {
+  if (buffer && buffer.length >= 3 && buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) {
+    return { filename: 'photo.jpg', contentType: 'image/jpeg' };
+  }
+  if (buffer && buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47) {
+    return { filename: 'photo.png', contentType: 'image/png' };
+  }
+  if (buffer && buffer.length >= 12 && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    return { filename: 'photo.webp', contentType: 'image/webp' };
+  }
+  return { filename: 'photo.jpg', contentType: 'image/jpeg' };
+}
+
 async function sendPhoto(chatId, buffer, opts = {}) {
-  if (!TOKEN || !chatId) return;
+  if (!TOKEN || !chatId) return null;
   try {
+    const meta = detectPhotoMeta(buffer);
     const form = new FormData();
     form.append('chat_id', String(chatId));
-    form.append('photo', buffer, { filename: 'qr.png', contentType: 'image/png' });
+    form.append('photo', new Blob([buffer], { type: meta.contentType }), meta.filename);
     if (opts.caption) form.append('caption', opts.caption);
     if (opts.parse_mode) form.append('parse_mode', opts.parse_mode);
-    await fetch(`https://api.telegram.org/bot${TOKEN}/sendPhoto`, {
+    const res = await fetch(`https://api.telegram.org/bot${TOKEN}/sendPhoto`, {
       method: 'POST',
       body: form,
     });
-  } catch (e) { log('error', 'telegram', 'Send photo failed', { error: e.message }); }
+    const text = await res.text().catch(() => '');
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    if (!res.ok || !data || data.ok !== true) {
+      log('error', 'telegram', 'Send photo rejected by Telegram', {
+        status: res.status,
+        error_code: data ? data.error_code : null,
+        description: data ? data.description : text.slice(0, 200),
+        caption: opts.caption ? String(opts.caption).slice(0, 200) : '',
+      });
+      return null;
+    }
+    return data.result || null;
+  } catch (e) { log('error', 'telegram', 'Send photo failed', { error: e.message }); return null; }
 }
 
 async function sendPhotoMsg(chatId, buffer, caption = '') {
-  await sendPhoto(chatId, buffer, { caption: caption, parse_mode: 'Markdown' });
+  return sendPhoto(chatId, buffer, { caption: caption, parse_mode: 'Markdown' });
 }
 
 async function sendQRToTelegram(qrString) {
@@ -142,9 +170,16 @@ async function handleCommand(chatId, text) {
     return;
   }
 
-  // /ongkir BR0827-001 15000
-  let ongkirMatch = text.trim().match(/^\/ongkir([A-Z0-9]{6})\s+(\d+)/i) || text.trim().match(/^\/ongkir\s+([A-Z0-9]{6})\s+(\d+)/i);
-  if (ongkirMatch) {
+  // /ongkir BR-XXXXXX 15000 — perintah admin Telegram; bot WA lalu mengirim
+  // tagihan akhir (produk + ongkir + total + rekening/QRIS dari KB) ke pelanggan.
+  // Hanya diterima dari chat admin (dicek di awal handleCommand & pollUpdates).
+  if (lower.startsWith('/ongkir')) {
+    const ongkirMatch = text.trim().match(/^\/ongkir\s+([A-Za-z0-9][A-Za-z0-9-]*)\s+([\d.,]+)/i)
+      || text.trim().match(/^\/ongkir([A-Za-z0-9][A-Za-z0-9-]*)\s+([\d.,]+)/i);
+    if (!ongkirMatch) {
+      sendMsg(chatId, 'Format salah. Pakai: `/ongkir <nomor nota> <nominal>`\nContoh: `/ongkir BR-ABC123 15000`');
+      return;
+    }
     const notaNum = ongkirMatch[1].toUpperCase();
     const nominal = parseInt(ongkirMatch[2].replace(/\D/g, ''));
     if (isNaN(nominal) || nominal < 0) { sendMsg(chatId, 'Nominal ongkir tidak valid'); return; }
@@ -162,6 +197,8 @@ async function handleCommand(chatId, text) {
       } else {
         await sock.sendMessage(found.chatId, { text: notaText });
       }
+    } else {
+      sendMsg(chatId, 'WA tidak terhubung — tagihan akhir belum terkirim ke pelanggan. Tekan Start Bot lalu kirim ulang /ongkir.');
     }
     return;
   }
@@ -182,8 +219,14 @@ async function handleCommand(chatId, text) {
       found = findTransactionByNota(notaNum);
     } else {
       const all = getAllPending();
-      const paying = all.find(p => p.txn.state === 'awaiting_payment');
-      if (paying) { found = paying; notaNum = paying.txn.data.notaNumber; }
+      // Bukti bayar sudah masuk = state 'completed' (menunggu verifikasi);
+      // cari itu dulu, baru 'awaiting_payment' seperti semula. Bila ada
+      // lebih dari satu 'completed', pilih yang paling baru (updatedAt).
+      const completed = all.filter(p => p.txn.state === 'completed');
+      const pick = completed.length
+        ? completed.reduce((a, b) => ((b.txn.data.updatedAt || 0) >= (a.txn.data.updatedAt || 0) ? b : a))
+        : all.find(p => p.txn.state === 'awaiting_payment');
+      if (pick) { found = pick; notaNum = pick.txn.data.notaNumber; }
     }
     if (!found) { sendMsg(chatId, 'Nota tidak ditemukan atau tidak ada order aktif.'); return; }
     setTransaction(found.chatId, 'payment_verified');
@@ -239,4 +282,5 @@ module.exports = {
   sendPhotoMsg,
   sendQRToTelegram,
   getLastQR: () => lastQR,
+  handleCommand,
 };
