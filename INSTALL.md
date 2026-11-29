@@ -182,6 +182,91 @@ Jika Anda meremote server cloud (DigitalOcean, AWS, Contabo, dll) atau STB via S
 
 ---
 
+## 🔄 Cara Update dari Versi Lama
+
+Repo ini terus diperbarui. Ada dua jalur update — pilih salah satu. **Tombol "Periksa & Update" di Admin Panel hanya ada mulai versi ini**; pengguna versi lama harus memakai jalur manual di bawah sekali dulu, update berikutnya baru bisa lewat tombol.
+
+> ⚠️ **PERINGATAN — BACA DULU SEBELUM UPDATE**
+> File Knowledge Base (`data/knowledge/*.txt`) **terlacak di git**, jadi `git pull` polos akan **menimpa data usaha Anda dengan file contoh kosong**. Selalu backup dulu. File `.env` dan sesi WhatsApp (`data/sessions`) **tidak** terlacak git, jadi keduanya aman dari pull — tapi tetap ikut di-backup di bawah.
+
+### Jalur A (Disarankan): Instal baru di folder baru
+
+Paling aman — bot lama tetap jalan sampai yang baru siap.
+
+```bash
+# 1. Backup data dari folder bot LAMA (jangan dilewati)
+cd folder-bot-lama
+mkdir -p ~/backup-wa4stb
+cp -r data/knowledge ~/backup-wa4stb/knowledge
+cp .env ~/backup-wa4stb/.env
+
+# 2. Instal baru di folder baru
+cd ~
+git clone https://github.com/paranparanjare-bot/wa4stb.git wa4stb-baru
+cd wa4stb-baru
+npm install
+
+# 3. Salin kembali data Anda (JANGAN salin file contoh dari repo)
+cp -r ~/backup-wa4stb/knowledge/* data/knowledge/
+cp ~/backup-wa4stb/.env .env
+
+# 4. Matikan bot lama, jalankan bot baru
+npx pm2 stop wa4stb && npx pm2 delete wa4stb   # di folder lama (atau: pm2 stop wa4stb)
+npx pm2 start src/index.js --name wa4stb
+npx pm2 save
+```
+
+### Jalur B: `git pull` di tempat
+
+```bash
+cd folder-bot-Anda
+
+# 1. Backup dulu (wajib)
+mkdir -p ~/backup-wa4stb
+cp -r data/knowledge ~/backup-wa4stb/knowledge
+cp .env ~/backup-wa4stb/.env
+
+# 2. Tarik kode terbaru
+git fetch origin
+git pull origin main
+
+# 3. Bila pull gagal karena "local changes would be overwritten"
+#    (biasanya karena Anda mengedit KB lewat dashboard), pakai:
+git stash push -m "kb-saya-sebelum-update" -- data/knowledge
+git pull origin main
+git stash pop   # bila bentrok, pilih versi Anda, lalu ulangi langkah 4 di bawah
+
+# 4. Pulihkan data Anda bila tertimpa template (cek dulu isinya!)
+cp -r ~/backup-wa4stb/knowledge/* data/knowledge/
+cp ~/backup-wa4stb/.env .env
+
+# 5. Instal paket bila package.json berubah, lalu restart
+npm install
+npx pm2 restart wa4stb
+```
+
+### Setelah update (kedua jalur)
+
+1. **Lisensi baru (sekali saja, bila pindah server lisensi):** kode baru memakai server lisensi yang baru — key lama **tidak berlaku** di sana. Buka Admin Panel → kartu Lisensi → tekan **"Ambil Lisensi"**, lalu **"Aktifkan Key"**. Jangan klaim berkali-kali; satu lisensi aktif cukup.
+2. **Start Bot:** buka Admin Panel → tekan **Start Bot** sekali. Sesi WhatsApp tersimpan di `data/sessions`, jadi **tidak perlu pairing ulang** (QR baru hanya muncul bila sesi di-reset).
+3. **Cek:** kirim satu pesan tes ke bot; pastikan jawabannya memakai data usaha Anda (bukan contoh).
+
+### Bila update gagal / mau kembali ke versi lama
+
+```bash
+# Kembalikan data dari backup
+cp -r ~/backup-wa4stb/knowledge/* data/knowledge/
+cp ~/backup-wa4stb/.env .env
+
+# Kembalikan kode ke commit lama (lihat hash-nya di GitHub → Commits,
+# atau dari output `git log` sebelum update)
+git reset --hard <hash-commit-lama>
+npm install
+npx pm2 restart wa4stb
+```
+
+---
+
 ## 📱 Tutorial: Mendapatkan Token & User ID Telegram
 
 Sebelum menjalankan bot, Anda memerlukan **Bot Token** dan **Admin User ID** dari Telegram. Berikut cara mendapatkannya:

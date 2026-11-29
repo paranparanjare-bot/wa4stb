@@ -4,6 +4,7 @@ data/*
 data/knowledge/*
 !data/knowledge/*.txt
 !data/knowledge/README.md
+data/backup-update/
 logs/
 .env
 *.log

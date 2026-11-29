@@ -38,6 +38,7 @@ Engine ini menggunakan **Knowledge Base (KB)** di folder `/data/knowledge/` seba
 
 ## 📌 Maintenance & Perintah
 - **PM2 (Linux/STB)**: `npx pm2 status`, `npx pm2 logs wa4stb`, `npx pm2 restart wa4stb`.
+- **Update**: tombol "Periksa & Update" di Admin Panel (backup otomatis KB + .env), atau panduan manual di [INSTALL.md → Cara Update dari Versi Lama](./INSTALL.md#-cara-update-dari-versi-lama).
 - **Bot-only Mode**: Jalankan `node src/index.js --bot-only` jika ingin menjalankan bot tanpa admin panel (misal di server VPS yang sudah aman).
 
 ---

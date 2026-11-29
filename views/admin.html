@@ -29,7 +29,7 @@
         <div class="card">
             <h2>WA-STB Admin Panel</h2>
             <div style="font-size:14px;padding:6px;background:#334155;border-radius:4px;margin-bottom:10px">Status WA: <b id="waStatus">STATUS_DISPLAY</b></div>
-            <div class="flex"><form method="POST" action="/admin/start" style="flex:1"><button class="success" style="width:100%;padding:6px;font-size:12px" DISABLE_START>Start</button></form><form method="POST" action="/admin/stop" style="flex:1"><button class="danger" style="width:100%;padding:6px;font-size:12px" DISABLE_STOP>Stop</button></form><button class="danger" onclick="showQrModal()" style="flex:1;padding:6px;font-size:12px">QR</button><button class="danger" onclick="showResetModal()" style="padding:6px;font-size:12px">Reset</button></div>
+            <div class="flex"><form method="POST" action="/admin/start" style="flex:1"><button class="success" style="width:100%;padding:6px;font-size:12px" DISABLE_START>Start</button></form><form method="POST" action="/admin/stop" style="flex:1"><button class="danger" style="width:100%;padding:6px;font-size:12px" DISABLE_STOP>Stop</button></form><button class="danger" onclick="showQrModal()" style="flex:1;padding:6px;font-size:12px">QR</button><button class="danger" onclick="showResetModal()" style="padding:6px;font-size:12px">Reset</button><button onclick="showUpdModal()" style="flex:1;padding:6px;font-size:12px">⚙️ Update</button></div>
         </div>
 
         <!-- QR Modal -->
@@ -42,6 +42,21 @@
             <div id="resetStep2" style="display:none"><input class="otp-input" id="resetOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button id="confirmResetButton" onclick="confirmReset()">Reset / Clear Session</button></div>
             <p id="resetMsg" style="font-size:12px;color:#38bdf8;margin-top:10px"></p>
             <button style="margin-top:10px;background:#64748b" onclick="closeResetModal()">Batal</button>
+        </div></div>
+
+        <!-- Update Modal -->
+        <div id="updModal" class="modal"><div class="modal-content" style="text-align:left">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Pembaruan Bot (Update)</h3><button onclick="closeUpdModal()" style="margin:0;padding:4px 10px;background:#64748b">✕</button></div>
+            <div class="small">Versi terpasang: <b>UPDATE_LOCAL_HEAD</b> (commit git)</div>
+            <div class="small" style="margin-top:6px">UPDATE_LICENSE_NOTE</div>
+            <div id="updMsg" class="small" style="margin-top:8px;color:#38bdf8">Tekan "Periksa Pembaruan" untuk melihat apakah ada versi baru di GitHub.</div>
+            <pre id="updLog" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px;font-size:11px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto;text-align:left"></pre>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <button onclick="checkUpdate()" id="updCheckBtn" style="flex:1">Periksa Pembaruan</button>
+                <button onclick="runUpdate()" id="updRunBtn" class="success" style="flex:1" disabled>Jalankan Update</button>
+            </div>
+            <div class="small" style="margin-top:8px">Sekali klik: backup otomatis data Anda (KB + .env) → unduh kode baru → pulihkan data Anda → instal paket bila perlu → restart bot. Data Anda tidak pernah dihapus. Setelah restart, tekan <b>Start Bot</b> bila WhatsApp belum terhubung.</div>
+            <div style="text-align:center"><button onclick="closeUpdModal()" style="margin-top:15px;background:#64748b">Tutup</button></div>
         </div></div>
 
         <div class="card"><h3>Telegram Config</h3><div class="small">Bot Token (dari @BotFather):</div><input id="tgToken" value="TELEGRAM_TOKEN"><div class="small">Admin User ID (dari @userinfobot):</div><input id="tgAdmin" value="TELEGRAM_ADMIN_ID"><button onclick="saveTelegram()">Simpan Telegram Config</button></div>
@@ -102,6 +117,64 @@
                 alert('Gagal: ' + (d.message || 'Key habis'));
             }
         }
+        let updPollTimer = null, updFailCount = 0;
+        function updShow(msg, detail){
+            const el = document.getElementById('updMsg');
+            el.innerText = msg || '';
+            const logEl = document.getElementById('updLog');
+            if(detail){ logEl.style.display = 'block'; logEl.innerText = detail; }
+        }
+        function updStopPoll(){ if(updPollTimer){ clearInterval(updPollTimer); updPollTimer = null; } }
+        async function checkUpdate(){
+            const btn = document.getElementById('updCheckBtn'), runBtn = document.getElementById('updRunBtn');
+            btn.disabled = true; runBtn.disabled = true;
+            updShow('Memeriksa pembaruan di GitHub...');
+            try{
+                const r = await fetch('/admin/update/check', {method:'POST', credentials:'same-origin'});
+                if(r.status === 401){ location.href = '/admin/login'; return; }
+                const d = await r.json();
+                updShow(d.message || JSON.stringify(d), d.detail || '');
+                runBtn.disabled = !(d.status === 'available');
+            }catch(e){ updShow('Gagal memeriksa: ' + e.message); }
+            btn.disabled = false;
+        }
+        async function runUpdate(){
+            if(!confirm('Update bot ke versi terbaru?\n\nData Anda (KB + .env) akan di-backup otomatis dulu, lalu dipulihkan kembali. Bot akan restart setelah update.')) return;
+            const runBtn = document.getElementById('updRunBtn'), checkBtn = document.getElementById('updCheckBtn');
+            runBtn.disabled = true; checkBtn.disabled = true;
+            updFailCount = 0;
+            try{
+                const r = await fetch('/admin/update/run', {method:'POST', credentials:'same-origin'});
+                if(r.status === 401){ location.href = '/admin/login'; return; }
+                const d = await r.json();
+                updShow(d.message || 'Update dimulai...');
+            }catch(e){ updShow('Gagal memulai update: ' + e.message); runBtn.disabled = false; checkBtn.disabled = false; return; }
+            updPollTimer = setInterval(async () => {
+                try{
+                    const r = await fetch('/admin/update/status', {credentials:'same-origin'});
+                    if(r.status === 401){ updStopPoll(); location.href = '/admin/login'; return; }
+                    const d = await r.json();
+                    updFailCount = 0;
+                    updShow((d.step ? '[' + d.step + '] ' : '') + (d.message || ''), d.detail || '');
+                    if(d.status === 'done' || d.status === 'failed' || d.status === 'needs-manual-restart'){
+                        updStopPoll();
+                        document.getElementById('updCheckBtn').disabled = false;
+                        if(d.status === 'done' || d.status === 'needs-manual-restart') setTimeout(() => location.reload(), 3000);
+                    }
+                }catch(e){
+                    // Server tidak menjawab = kemungkinan bot sedang restart (PM2).
+                    updFailCount++;
+                    if(updFailCount >= 3){
+                        updStopPoll();
+                        updShow('Bot sedang restart setelah update. Tunggu sekitar 10 detik, lalu refresh halaman ini. Setelah itu tekan Start Bot bila WhatsApp belum terhubung.');
+                        document.getElementById('updCheckBtn').disabled = false;
+                    }
+                }
+            }, 3000);
+        }
+        function showUpdModal(){document.getElementById('updModal').classList.add('active')}
+        function closeUpdModal(){document.getElementById('updModal').classList.remove('active')}
+        document.getElementById('updModal').addEventListener('click', function(e){ if(e.target === this) closeUpdModal(); });
         function showQrModal(){document.getElementById('qrModal').classList.add('active')}
         function closeQrModal(){document.getElementById('qrModal').classList.remove('active')}
         function showResetModal(){document.getElementById('resetModal').classList.add('active');document.getElementById('resetStep1').style.display='block';document.getElementById('resetStep2').style.display='none';document.getElementById('resetMsg').innerText='';document.getElementById('resetOtp').value=''}

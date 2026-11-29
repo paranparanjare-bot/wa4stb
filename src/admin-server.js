@@ -6,6 +6,7 @@ const path = require('path');
 const { log } = require('./utils');
 const { verifyLogin, changePassword } = require('./auth-handler');
 const { getWAStatus, getLastQR } = require('./telegram-handler');
+const updater = require('./updater');
 const app = express();
 const port = Number(process.env.ADMIN_PORT || 3000);
 const DATA_DIR = path.join(__dirname, '..', 'data');
@@ -160,8 +161,12 @@ function isLicenseActive(lic) {
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-function renderAdminHtml(isConnected, qr, ai, tg, lic) {
+function renderAdminHtml(isConnected, qr, ai, tg, lic, upd) {
   const licenseActive = isLicenseActive(lic);
+  const updateLocalHead = (upd && upd.localHead) ? upd.localHead.slice(0, 7) : '-';
+  const updateLicenseNote = licenseActive
+    ? 'Lisensi aktif — tetap berlaku setelah update.'
+    : 'Lisensi belum aktif — setelah update, ambil lisensi lewat tombol "Ambil Lisensi" di kartu Lisensi di atas.';
   let licStatus = '<span style="color:#ef4444">Tidak Aktif</span>';
   let licInfo = 'Lisensi belum diaktifkan';
   if (lic) {
@@ -192,6 +197,8 @@ function renderAdminHtml(isConnected, qr, ai, tg, lic) {
     .replace('LIC_STATUS', licStatus)
     .replace('LIC_KEY', lic ? esc(lic.key) : '')
     .replace('LIC_INFO', licInfo)
+    .replace('UPDATE_LOCAL_HEAD', updateLocalHead)
+    .replace('UPDATE_LICENSE_NOTE', updateLicenseNote)
     .replace('DISABLE_REVOKE_LICENSE', licenseActive ? '' : 'disabled')
     .replace('KB_OPTIONS', listKbFiles().map(f => '<option value="'+esc(f)+'">'+esc(f)+'</option>').join(''));
 }
@@ -211,7 +218,7 @@ app.get('/admin/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/admin/login'));
 });
 
-app.get('/admin', (req, res) => {
+app.get('/admin', async (req, res) => {
   if (!req.session.isAdmin) return res.redirect('/admin/login');
   const rawStatus = getWAStatus();
   const isConnected = rawStatus === 'open' || rawStatus === 'connected';
@@ -219,7 +226,8 @@ app.get('/admin', (req, res) => {
   const ai = readEnvAI();
   const tg = readEnvTelegram();
   const lic = readLicenseState();
-  res.send(renderAdminHtml(isConnected, qr, ai, tg, lic));
+  const localHead = await updater.getLocalHead();
+  res.send(renderAdminHtml(isConnected, qr, ai, tg, lic, { localHead }));
 });
 
 app.get('/admin/kb/get/:filename', (req, res) => {
@@ -382,6 +390,32 @@ app.post('/admin/auth/request-license', async (req, res) => {
     } catch(e) {
         res.json({ success: false, message: 'Gagal menghubungi server lisensi: ' + e.message });
     }
+});
+
+// ---- Pembaruan Bot (Update) ----
+// Semua route di bawah ini sudah dilindungi auth admin oleh middleware
+// /admin di atas (dan dicek ulang per-route seperti route admin lain).
+// POST /admin/update/run membalas dulu, lalu update berjalan di latar —
+// karena bila PM2 me-restart proses, proses inilah yang mati.
+app.get('/admin/update/status', (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  res.json({ success: true, ...updater.getState() });
+});
+
+app.post('/admin/update/check', async (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  try {
+    res.json({ success: true, ...(await updater.checkForUpdate()) });
+  } catch (e) {
+    res.status(500).json({ success: false, message: 'Gagal memeriksa pembaruan: ' + e.message });
+  }
+});
+
+app.post('/admin/update/run', async (req, res) => {
+  if (!req.session.isAdmin) return res.status(401).json({ success: false, message: 'Unauthorized' });
+  // Jangan await: update bisa me-restart proses ini sendiri.
+  res.json({ success: true, message: 'Update dimulai. Jangan tutup halaman ini — status akan diperbarui otomatis.' });
+  updater.runUpdate().catch((e) => log('error', 'admin', 'Update gagal', { error: e.message }));
 });
 
 function startAdminServer() { app.listen(port, '0.0.0.0', () => log('info', 'admin', 'Running')); }
