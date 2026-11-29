@@ -9,7 +9,10 @@
 //   3. git fetch + git reset --hard origin/main (dipilih karena `git pull`
 //      GAGAL bila file KB pengguna sudah diubah lewat dashboard — dan file KB
 //      memang terlacak di git). File kode yang dihapus upstream ikut terhapus.
-//   4. Pulihkan file backup pengguna (KB + .env) bila tertimpa.
+//   4. Pulihkan file backup pengguna (KB + .env) bila tertimpa, lalu
+//      MIGRASIKAN lisensi lama (data/license-state.json) ke format baru
+//      (data/access-state.json) bila file baru belum ada — supaya pengguna
+//      lama tidak perlu klaim ulang setelah update.
 //   5. npm install HANYA bila package.json berubah.
 //   6. Restart lewat PM2 bila bot dijalankan PM2; bila tidak, laporkan bahwa
 //      pengguna harus restart manual (JANGAN restart diam-diam).
@@ -17,7 +20,9 @@
 // Data pengguna TIDAK PERNAH dihapus: backup tidak pernah dihapus otomatis,
 // dan bila ada langkah gagal, file backup tetap dipulihkan dulu sebelum
 // error dilaporkan. Lisensi TIDAK pernah diklaim otomatis dari sini —
-// pengguna yang pindah server lisensi harus menekan "Ambil Lisensi" sendiri.
+// migrasi hanya menyalin key lama ke nama file baru; bila tidak ada lisensi
+// lama (atau key-nya tidak valid di server baru), pengguna tetap mengambil
+// lisensi sendiri lewat "Ambil Lisensi".
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
@@ -28,6 +33,11 @@ const DATA_DIR = path.join(ROOT_DIR, 'data');
 const KB_DIR = path.join(DATA_DIR, 'knowledge');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
 const BACKUP_ROOT = path.join(DATA_DIR, 'backup-update');
+// Lisensi lama (modul license-handler.js) vs baru (modul access-gate.js).
+// Kedua file memakai skema yang SAMA: { key, expires_at } — migrasi hanya
+// menyalin isinya ke nama file baru, tanpa mengubah nilai key.
+const LICENSE_FILE_OLD = path.join(DATA_DIR, 'license-state.json');
+const LICENSE_FILE_NEW = path.join(DATA_DIR, 'access-state.json');
 const REPO = 'paranparanjare-bot/wa4stb';
 const BRANCH = 'main';
 const isWindows = process.platform === 'win32';
@@ -69,6 +79,7 @@ const state = {
   remoteDate: '',
   backupDir: '',
   oldHead: '',
+  licenseNote: '',
   packageChanged: false,
   pm2Available: false,
   startedAt: null,
@@ -160,6 +171,10 @@ function backupUserData(dir) {
     fs.copyFileSync(ENV_PATH, path.join(dir, '.env'));
     copied.push('.env');
   }
+  if (fs.existsSync(LICENSE_FILE_OLD)) {
+    fs.copyFileSync(LICENSE_FILE_OLD, path.join(dir, 'license-state.json'));
+    copied.push('data/license-state.json');
+  }
   const note = [
     'Backup otomatis sebelum update bot.',
     'Waktu: ' + new Date().toISOString(),
@@ -167,6 +182,7 @@ function backupUserData(dir) {
     'Bila update bermasalah, salin kembali isi folder ini ke folder bot:',
     '  knowledge/ -> data/knowledge/',
     '  .env -> .env (di folder utama bot)',
+    '  license-state.json -> data/license-state.json (bila ada)',
     'Lalu restart bot (PM2: pm2 restart wa4stb).',
   ].join('\n') + '\n';
   fs.writeFileSync(path.join(dir, 'RESTORE.txt'), note);
@@ -185,6 +201,11 @@ function restoreUserData(dir) {
   if (fs.existsSync(envBackup)) {
     fs.copyFileSync(envBackup, ENV_PATH);
     restored.push('.env');
+  }
+  const licenseBackup = path.join(dir, 'license-state.json');
+  if (fs.existsSync(licenseBackup)) {
+    fs.copyFileSync(licenseBackup, LICENSE_FILE_OLD);
+    restored.push('data/license-state.json');
   }
   return restored;
 }
@@ -205,6 +226,31 @@ async function detectPm2() {
     if (r.ok && r.stdout) return { available: true, via: pm2cmd };
   }
   return { available: false, via: '' };
+}
+
+// Migrasikan lisensi lama ke format baru.
+//   - 'migrated'    : license-state.json disalin ke access-state.json.
+//   - 'already-new' : access-state.json sudah ada — jangan timpa.
+//   - 'none'        : tidak ada lisensi lama — tidak ada yang dibuat.
+//   - 'invalid'     : file lama tidak bisa dibaca / tanpa key yang valid.
+// Nilai key TIDAK PERNAH ditulis ke log.
+function migrateLicense() {
+  if (fs.existsSync(LICENSE_FILE_NEW)) return 'already-new';
+  if (!fs.existsSync(LICENSE_FILE_OLD)) return 'none';
+  try {
+    const oldState = JSON.parse(fs.readFileSync(LICENSE_FILE_OLD, 'utf-8'));
+    if (!oldState || typeof oldState.key !== 'string' || !oldState.key) return 'invalid';
+    const migrated = {
+      key: oldState.key,
+      expires_at: (typeof oldState.expires_at === 'string' && oldState.expires_at)
+        ? oldState.expires_at
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    fs.writeFileSync(LICENSE_FILE_NEW, JSON.stringify(migrated, null, 2));
+    return 'migrated';
+  } catch (e) {
+    return 'invalid';
+  }
 }
 
 let running = false;
@@ -266,6 +312,25 @@ async function runUpdate() {
     }
     state.localHead = await getLocalHead();
 
+    // 3b. Migrasikan lisensi lama ke format baru (bila ada) — supaya
+    //     pengguna lama tidak perlu klaim ulang setelah update. Migrasi
+    //     yang gagal TIDAK menggagalkan update; pengguna tinggal ambil
+    //     lisensi baru lewat "Ambil Lisensi" bila bot tidak merespons.
+    setState({ step: 'migrasi-lisensi', message: 'Memigrasikan lisensi lama (bila ada)...' });
+    let licenseNote = '';
+    try {
+      const mig = migrateLicense();
+      if (mig === 'migrated') licenseNote = 'Lisensi lama dimigrasikan — tidak perlu klaim ulang.';
+      else if (mig === 'already-new') licenseNote = 'Lisensi baru sudah ada, migrasi dilewati.';
+      else if (mig === 'none') licenseNote = 'Tidak ada lisensi lama, migrasi dilewati.';
+      else licenseNote = 'File lisensi lama tidak bisa dibaca — ambil lisensi baru lewat "Ambil Lisensi" bila bot tidak merespons.';
+      log('info', 'updater', 'Migrasi lisensi: ' + mig);
+    } catch (e) {
+      licenseNote = 'Migrasi lisensi gagal — ambil lisensi baru lewat "Ambil Lisensi" bila bot tidak merespons.';
+      log('error', 'updater', 'Migrasi lisensi gagal: ' + e.message);
+    }
+    state.licenseNote = licenseNote;
+
     // 4. npm install hanya bila package.json berubah.
     const pkgAfter = fileHash(path.join(ROOT_DIR, 'package.json'));
     state.packageChanged = pkgBefore !== pkgAfter;
@@ -283,11 +348,11 @@ async function runUpdate() {
     const pm2 = await detectPm2();
     state.pm2Available = pm2.available;
     if (!pm2.available) {
-      setState({ status: 'needs-manual-restart', step: 'selesai', message: 'Update selesai — kode baru sudah terpasang. Bot TIDAK restart otomatis karena tidak dijalankan lewat PM2.', detail: 'Restart manual: bila pakai PM2 jalankan "pm2 restart wa4stb". Bila jalan lewat "npm start", hentikan (Ctrl+C) lalu jalankan lagi. Setelah restart, tekan Start Bot di dashboard.' });
+      setState({ status: 'needs-manual-restart', step: 'selesai', message: 'Update selesai — kode baru sudah terpasang. Bot TIDAK restart otomatis karena tidak dijalankan lewat PM2. ' + (state.licenseNote || ''), detail: 'Restart manual: bila pakai PM2 jalankan "pm2 restart wa4stb". Bila jalan lewat "npm start", hentikan (Ctrl+C) lalu jalankan lagi. Setelah restart, tekan Start Bot di dashboard.' });
       running = false;
       return getState();
     }
-    setState({ status: 'restarting', step: 'restart', message: 'Update selesai — bot sedang di-restart...', detail: 'Tunggu sekitar 10 detik, lalu refresh halaman ini. Setelah itu tekan Start Bot bila WhatsApp belum terhubung.' });
+    setState({ status: 'restarting', step: 'restart', message: 'Update selesai — bot sedang di-restart... ' + (state.licenseNote || ''), detail: 'Tunggu sekitar 10 detik, lalu refresh halaman ini. Setelah itu tekan Start Bot bila WhatsApp belum terhubung.' });
     // Balasan HTTP sudah terkirim sebelum baris ini (route membalas dulu);
     // restart dijadwalkan singkat setelahnya supaya proses sempat menjawab.
     setTimeout(() => {

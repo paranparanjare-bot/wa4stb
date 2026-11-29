@@ -240,6 +240,11 @@ git stash pop   # bila bentrok, pilih versi Anda, lalu ulangi langkah 4 di bawah
 cp -r ~/backup-wa4stb/knowledge/* data/knowledge/
 cp ~/backup-wa4stb/.env .env
 
+# 4b. Lisensi lama (bila ada): salin ke format baru agar tidak perlu klaim ulang.
+#     (Jalur tombol update melakukan ini otomatis; jalur manual perlu satu baris ini.)
+#     Hanya bila data/access-state.json belum ada:
+[ ! -f data/access-state.json ] && [ -f data/license-state.json ] && cp data/license-state.json data/access-state.json
+
 # 5. Instal paket bila package.json berubah, lalu restart
 npm install
 npx pm2 restart wa4stb
@@ -247,7 +252,7 @@ npx pm2 restart wa4stb
 
 ### Setelah update (kedua jalur)
 
-1. **Lisensi baru (sekali saja, bila pindah server lisensi):** kode baru memakai server lisensi yang baru — key lama **tidak berlaku** di sana. Buka Admin Panel → kartu Lisensi → tekan **"Ambil Lisensi"**, lalu **"Aktifkan Key"**. Jangan klaim berkali-kali; satu lisensi aktif cukup.
+1. **Lisensi (otomatis, tidak perlu klaim ulang):** lisensi lama Anda dimigrasikan otomatis ke format baru selama update (tombol update maupun langkah 4b di atas) — bot tetap memakai lisensi yang sama. Klaim ulang lewat **"Ambil Lisensi"** hanya bila lisensi memang tidak valid di server baru (mis. key berasal dari server lisensi lama yang sudah tidak ada, atau sudah kedaluwarsa). Jangan klaim berkali-kali; satu lisensi aktif cukup.
 2. **Start Bot:** buka Admin Panel → tekan **Start Bot** sekali. Sesi WhatsApp tersimpan di `data/sessions`, jadi **tidak perlu pairing ulang** (QR baru hanya muncul bila sesi di-reset).
 3. **Cek:** kirim satu pesan tes ke bot; pastikan jawabannya memakai data usaha Anda (bukan contoh).
 
